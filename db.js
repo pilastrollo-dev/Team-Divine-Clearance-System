@@ -1,3 +1,4 @@
+
 const mysql = require('mysql2/promise');
 require('dotenv').config();
 
@@ -9,6 +10,13 @@ const db = mysql.createPool({
   database: process.env.DB_NAME || 'teamrene_clearance',
   waitForConnections: true,
   connectionLimit: 10,
+
+  // Enable TLS for TiDB Cloud
+  ssl: process.env.DB_SSL === 'true'
+    ? {
+        minVersion: 'TLSv1.2',
+      }
+    : undefined,
 });
 
 module.exports = { db };
