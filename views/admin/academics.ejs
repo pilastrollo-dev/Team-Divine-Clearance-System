@@ -1,0 +1,21 @@
+<%- include('../partials/head', { title }) %>
+<% var pick = function (k) { return { E: form === k ? errors : {}, O: form === k ? old : {} }; }; %>
+<section class="panel">
+  <h1>Academic terms</h1>
+  <div class="table-wrap"><table><caption class="sr-only">Terms</caption><thead><tr><th>Term</th><th>Status</th><th></th></tr></thead><tbody>
+    <% terms.forEach(function (t) { %><tr><td><%= t.label %></td><td><%= t.is_current ? 'Current' : '' %></td><td>
+      <% if (!t.is_current) { %><form class="inline" method="POST" action="/admin/academics/terms/<%= t.id %>/current" data-confirm="Make this the current term? New clearances will use it."><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-ghost btn-sm" type="submit">Make current</button></form><% } %></td></tr><% }); %></tbody></table></div>
+  <% var p = pick('term'); %>
+  <form method="POST" action="/admin/academics/terms" novalidate class="cols" style="align-items:end;margin-top:1rem"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <%- include('../partials/input', { name: 'academic_year', label: 'Academic year', value: p.O.academic_year, E: p.E, placeholder: '2026-2027', maxlength: 9 }) %>
+    <%- include('../partials/select', { name: 'semester', label: 'Semester', value: p.O.semester, E: p.E, options: [{ value: '1st Sem', label: '1st Sem' }, { value: '2nd Sem', label: '2nd Sem' }, { value: 'Summer', label: 'Summer' }] }) %>
+    <div class="field"><button class="btn" type="submit">Add term</button></div></form>
+</section>
+<section class="panel">
+  <h2>Programs, departments and sections</h2>
+  <p class="muted">These fill in by themselves when you import student accounts (each student row carries program, department and section). Nothing to type here.</p>
+  <% if (!programs.length) { %><p class="empty">Nothing yet. <a href="/admin/import?kind=students">Import student accounts</a> and the programs and sections appear here.</p><% } else { %>
+  <div class="table-wrap"><table><caption class="sr-only">Programs</caption><thead><tr><th>Program</th><th>Department / college (signs for its students)</th><th>Sections</th></tr></thead><tbody>
+    <% programs.forEach(function (pr) { %><tr><td><b><%= pr.code %></b></td><td><%= pr.college %></td><td class="small"><%= sections.filter(function (s) { return s.program_id === pr.id; }).map(function (s) { return s.label; }).join(', ') %></td></tr><% }); %></tbody></table></div><% } %>
+</section>
+<%- include('../partials/foot') %>

@@ -1,0 +1,59 @@
+<%- include('../partials/head', { title }) %>
+<%
+  var cols = { students: 'given_name, family_name, student_no, email, program (e.g. BSIT), department (e.g. CCS), section (e.g. 2C)',
+    instructors: 'given_name, family_name, employee_id, email, department, program, section (several: 2C; 2D or BSIT 2C), subjects (e.g. CCIT 106; IT 201, or CCIT 106: Application Development to give a title)',
+    staff: 'given_name, family_name, employee_id, office (code such as REG or SC), email (optional), department (optional; the college for Dean, Department Head and Student Council)' };
+  var badge = { ok: 'b-cleared', skip: 'b-pending', error: 'b-rejected' };
+  var label = { ok: 'Will import', skip: 'Skipped', error: 'Error' };
+%>
+<section class="panel">
+  <h1>Bulk import</h1>
+  <p class="muted">Accounts (students, instructors, office staff) are created <b>as soon as you upload</b>, and you get each person's temporary password.
+    Programs, sections and departments are added from the student rows and subjects from the instructor rows. <b>There is no enrollment list:</b> each student is enrolled automatically in the subjects the instructors of their section handle,
+    and each instructor's teaching assignments follow by themselves. There is nothing else to set up.</p>
+  <% if (error) { %><div class="errors" role="alert"><%= error %></div><% } %>
+  <% if (info) { %><p class="flash" role="status"><%= info %></p><% } %>
+  <form method="POST" action="/admin/import/check" novalidate id="import-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="pdf_base64" id="pdf_base64" value="">
+    <%- include('../partials/select', { name: 'kind', label: 'What do you want to import?', value: kind, blank: null, options: Object.keys(kinds).map(function (k) { return { value: k, label: kinds[k].label }; }) }) %>
+    <div id="default-fields">
+      <details <%= (defaults.program || defaults.department || defaults.section) ? 'open' : '' %>><summary>Same program, department and section for the whole list (for PDF lists, or CSV rows that leave them blank)</summary>
+        <div class="cols">
+          <%- include('../partials/input', { name: 'default_program', label: 'Program', value: defaults.program, E: errors, maxlength: 20, placeholder: 'BSIT' }) %>
+          <%- include('../partials/input', { name: 'default_department', label: 'Department', value: defaults.department, E: errors, maxlength: 100, placeholder: 'CCS' }) %>
+          <%- include('../partials/input', { name: 'default_section', label: 'Section', value: defaults.section, E: errors, maxlength: 40, placeholder: '2C' }) %>
+        </div></details>
+    </div>
+    <div id="staff-fields" class="cols">
+      <%- include('../partials/select', { name: 'college', label: 'College (only for Dean, Department Head and Student Council rows; or use the department column)', value: college, E: errors, blank: '— none —', options: colleges.map(function (c) { return { value: c, label: c }; }) }) %>
+    </div>
+    <p class="hint">Columns: <b id="cols-hint"><%= cols[kind] %></b>. <a id="tpl" href="/admin/import/template/<%= kind %>">Download a template CSV</a></p>
+    <div class="cols">
+      <div class="field"><label for="csv_file">Choose a CSV file</label><input type="file" id="csv_file" accept=".csv,.txt,text/csv,text/plain"></div>
+      <div class="field" id="pdf-box"><label for="pdf_file">…or a PDF list</label><input type="file" id="pdf_file" accept="application/pdf"><p class="hint">Only PDFs with selectable text can be read (not scans).</p></div>
+    </div>
+    <details <%= (text || results) ? 'open' : '' %>><summary>Edit or paste the rows by hand</summary>
+      <div class="field"><textarea id="csv_text" name="csv_text" rows="8" spellcheck="false" aria-label="Rows (CSV)" style="font-family:ui-monospace,Consolas,monospace"><%= text %></textarea></div></details>
+    <label id="preview-box" style="display:flex;gap:.5rem;font-weight:600;margin-top:.6rem"><input type="checkbox" name="preview" value="1" <%= preview ? 'checked' : '' %>> Show me a preview first (a good idea for PDFs)</label>
+    <p><button class="btn" type="submit" id="check-btn">Check</button></p>
+  </form>
+</section>
+
+<% if (results) { %>
+<section class="panel">
+  <h2>Preview</h2>
+  <p><span class="badge b-cleared"><%= summary.ok %> will import</span> <span class="badge b-pending"><%= summary.skip %> skipped (already there)</span> <span class="badge b-rejected"><%= summary.error %> with errors</span></p>
+  <div class="table-wrap"><table><caption class="sr-only">Import preview</caption>
+    <thead><tr><th>Line</th><th>Row</th><th>Result</th></tr></thead><tbody>
+    <% results.slice(0, 300).forEach(function (r) { %><tr><td><%= r.line %></td><td class="small"><%= r.cells.join(' · ') %></td>
+      <td><span class="badge <%= badge[r.status] %>"><%= label[r.status] %></span> <small><%= r.message %></small></td></tr><% }); %></tbody></table></div>
+  <% if (results.length > 300) { %><p class="muted small">Showing the first 300 of <%= results.length %> rows. All rows are processed on import.</p><% } %>
+  <% if (summary.ok > 0) { %>
+  <form method="POST" action="/admin/import/commit" data-confirm="Import <%= summary.ok %> row(s)? Rows with errors will not be imported."><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="kind" value="<%= kind %>"><input type="hidden" name="csv_text" value="<%= text %>"><input type="hidden" name="college" value="<%= college %>"><input type="hidden" name="default_program" value="<%= defaults.program %>"><input type="hidden" name="default_department" value="<%= defaults.department %>"><input type="hidden" name="default_section" value="<%= defaults.section %>"><% if (preview) { %><input type="hidden" name="preview" value="1"><% } %>
+    <button class="btn" type="submit">Create <%= summary.ok %> account(s)</button>
+    <% if (summary.error) { %><span class="muted small"> The <%= summary.error %> row(s) with errors are left out. Fix them and upload again.</span><% } %></form>
+  <% } else { %><p class="empty">Nothing valid to import. Fix the rows and try again.</p><% } %>
+</section>
+<% } %>
+<%- include('../partials/foot') %>

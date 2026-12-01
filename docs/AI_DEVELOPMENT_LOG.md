@@ -1,0 +1,15 @@
+# AI-Assisted Development Log (Week 8)
+
+> Disclosure: this code base was generated with Claude (Anthropic) from the instructor's CCIT 106 handout, the paper clearance form,
+> the login design and the team's "master prompt". Every member must read, run and understand it, and complete the last column honestly.
+
+| # | Date | Tool | What I asked | What it produced | What I checked / changed | Verified by |
+|---|---|---|---|---|---|---|
+| 1 | 2026-10-21 | Claude | Digital clearance system with roles, signing order, notifications, QR, escalation | v1: Express + EJS + MySQL app | Rules/flow tests pass | |
+| 2 | 2026-10-22 | Claude | Upgrade to the full CSPC master prompt (enrollment-based signatories, e-mail generation, stages, compliance, e-signatures, audit, reports, settings) | v2: schema v2, `lib/rules.js` stage engine, transactional approvals, admin/academics/purposes/reports, 33 tests | `npm test` passes. **Not yet run against MySQL**: run `docs/TEST_PLAN.md`, review each SQL statement, try every role in the browser | |
+| 3 | 2026-10-22 | Claude | Bulk import (CSV/PDF), edit subjects, e-signature image | `lib/importer.js`, import routes/views, subject edit/delete, signature pad + snapshot, 43 tests | Parsing/validation tested. **PDF extraction with the real `pdf-parse` library and all new SQL not yet run**: test with a real PDF | |
+| 4 | 2026-11-19 | Claude | Merged the updated version into the repo and named it Team Divine (database name unchanged); automatic account creation from CSV/PDF with temporary passwords; e-wallet fees and payments; deactivated accounts locked out; Enrollment purpose (JPCS + student councils); light/dark themes; simpler interface | Importer for 3 account kinds, payments model/service/screens, lockout middleware, college-scoped councils, theme system, guidance card, 69 tests | `npm test` passes. **Not yet run against MySQL**: all new SQL (payments, charges, scoping), PDF reading with the real `pdf-parse`, and the look of every theme in a real browser | |
+| 5 | 2026-11-29 | Claude | Rename to Team Divine; animated public front page with the team; "Others" always last; excuse-letter PDF for Leave of Absence with per-signer "read and approved" | `lib/letter.js`, `models/letters.js`, letter routes/views, schema + setup migration, `database/upgrade-production.sql`, 76 tests | Tests pass. **New SQL not yet run on a live database**: follow `docs/TEST_PLAN.md` | |
+| 6 | 2026-11-29 | Claude | Temporary passwords sent by e-mail (Brevo/Resend over HTTPS) with on-screen fallback; admin Reset password; sticky header | `services/mailer.js`, `config.js`, `routes/admin.js`, `routes/academics.js`, views, `MAIL_SETUP.md`, 87 tests | Tests pass. **Real sending and the new reset route not tried against a live database or e-mail account** | |
+
+Review checklist for AI-written code: placeholders in every query · `<%= %>` (escaped) for user data · ownership/role checks inside SQL · no secrets in the repo · errors never show stack traces · every rule enforced in the backend.

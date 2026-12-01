@@ -1,0 +1,89 @@
+<%- include('../partials/head', { title }) %>
+<%- include('../partials/next', { next }) %>
+<% var letter = locals.letter || null, letterReviews = locals.letterReviews || []; %>
+<%
+  var stages = [...new Set(rows.map(function (r) { return r.stage; }))].sort(function (a, b) { return a - b; });
+  var openIssues = issues.filter(function (i) { return i.status === 'open'; });
+%>
+<section class="panel">
+  <div class="row">
+    <div><h1><%= request.reference_no %></h1>
+      <p class="muted" style="margin:0"><%= request.purpose %><%= request.purpose_other ? ' — ' + request.purpose_other : '' %> · <%= request.semester %> SY <%= request.academic_year %> · submitted <%= fmt(request.created_at) %></p></div>
+    <div><span class="badge b-<%= request.status %>"><%= request.status === 'in_progress' ? 'In progress' : request.status === 'completed' ? 'Completed' : 'Cancelled' %></span>
+      <a class="btn btn-ghost btn-sm" href="/forms/<%= request.id %>" target="_blank" rel="noopener">View / print</a> <a class="btn btn-ghost btn-sm" href="/forms/<%= request.id %>/download" download>Save PDF</a></div>
+  </div>
+  <div class="bar" style="margin:.9rem 0 .2rem" role="progressbar" aria-valuenow="<%= progress.done %>" aria-valuemin="0" aria-valuemax="<%= progress.total %>"><i style="width:<%= progress.pct %>%"></i></div>
+  <small class="muted"><%= progress.done %> of <%= progress.total %> approvals cleared<% if (request.deadline_at) { %> · deadline <%= fmt(request.deadline_at) %><% } %></small>
+  <% if (requestOverdue) { %> <span class="badge b-overdue">Past deadline</span><% } %>
+</section>
+<% if (letter) { %>
+<section class="panel">
+  <h2>Excuse letter</h2>
+  <p><a class="btn btn-ghost btn-sm" href="/student/clearances/<%= request.id %>/letter" target="_blank" rel="noopener">📄 View <%= letter.file_name %></a> <span class="muted small">sent <%= fmt(letter.uploaded_at) %></span></p>
+  <% if (letterReviews.length) { %><ul class="timeline"><% letterReviews.forEach(function (x) { %><li class="s-cleared">✔ Read and approved by <b><%= x.label %></b> · <%= x.reviewer_name %> · <%= fmt(x.reviewed_at) %></li><% }); %></ul>
+  <% } else { %><p class="muted small">No office has read it yet. You will see a mark here as each one does.</p><% } %>
+</section>
+<% } %>
+
+
+<% if (cert) { %>
+<section class="panel">
+  <h2>Final clearance · QR verification</h2>
+  <div class="qrbox">
+    <img src="<%= qr %>" alt="QR code for clearance <%= request.reference_no %>">
+    <div>
+      <p><span class="badge b-<%= certStatus %>"><%= certStatus.toUpperCase() %></span></p>
+      <dl class="kv"><dt>Issued</dt><dd><%= fmt(cert.issued_at) %></dd><dt>Valid until</dt><dd><%= fmt(cert.expires_at) %></dd>
+        <% if (cert.revoked_at) { %><dt>Revoked</dt><dd><%= cert.revoked_reason %></dd><% } %><% if (cert.used_at) { %><dt>Used on</dt><dd><%= fmt(cert.used_at) %></dd><% } %></dl>
+      <p class="small muted">Scanning shows whether this clearance is valid, expired, revoked or already used.<br><a href="<%= verifyUrl %>"><%= verifyUrl %></a></p>
+      <a class="btn" href="/forms/<%= request.id %>" target="_blank" rel="noopener">View / print clearance</a> <a class="btn btn-blue" href="/forms/<%= request.id %>/download" download>⬇ Save to device (PDF)</a>
+    </div>
+  </div>
+</section>
+<% } %>
+
+<% if (openIssues.length) { %>
+<section class="panel">
+  <h2>What you need to resolve</h2>
+  <% openIssues.forEach(function (i) { var a = rows.filter(function (r) { return r.id === i.approval_id; })[0]; %>
+    <div class="issue"><b><%= a ? a.label : i.office_code %></b> <span class="badge b-on_hold">On Hold · <%= i.kind %></span><br><%= i.description %><br><small class="muted">Raised <%= fmt(i.raised_at) %>. Settle it with that office, then ask them to review and clear it.</small></div>
+  <% }); %>
+</section>
+<% } %>
+
+<% var cashierOpen = rows.some(function (r) { return r.office_code === 'CASH' && r.status !== 'cleared'; }); %>
+<% if (charges.length) { %>
+<section class="panel">
+  <h2>Fees</h2>
+  <p class="muted small">Pay the Cashier first (you get a receipt; no signature needed). PTA and Alumni fees are paid at their offices afterwards. Pay each one by GCash or Landbank, then type the reference number. The office checks it, and can then clear you.</p>
+  <div class="table-wrap"><table><caption class="sr-only">Fees</caption><thead><tr><th>Office</th><th>Fee</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>
+    <% charges.forEach(function (c) { %><tr><td><%= c.office_name %></td><td><%= c.description %></td><td><%= pesos(c.amount_cents) %></td>
+      <td><span class="badge <%= c.status === 'paid' ? 'b-cleared' : c.status === 'waived' ? 'b-cleared' : c.status === 'pending' ? 'b-requested' : 'b-pending' %>"><%= c.status === 'paid' ? 'Paid ✓' : c.status === 'waived' ? 'Waived' : c.status === 'pending' ? 'Waiting for the office to verify' : 'Unpaid' %></span>
+        <% if (c.status === 'unpaid' && c.pay_status === 'rejected') { %><br><small class="field-error">Not accepted: <%= c.reject_reason %></small><% } %><% if (c.status === 'waived') { %><br><small class="muted"><%= c.waive_reason %></small><% } %></td>
+      <td><% if (c.status === 'unpaid' && request.status === 'in_progress' && cashierOpen && c.office_code !== 'CASH') { %><small class="muted">🔒 Pay the Cashier first</small><% } else if (c.status === 'unpaid' && request.status === 'in_progress') { %><a class="btn btn-sm" href="/student/charges/<%= c.id %>/pay">Pay now</a><% } else if (c.status === 'paid' && c.payment_id) { %><a class="btn btn-ghost btn-sm" href="/receipts/<%= c.payment_id %>" target="_blank" rel="noopener">Receipt</a><% } %></td></tr><% }); %></tbody></table></div>
+</section>
+<% } %>
+
+<section class="panel">
+  <h2>Approval timeline</h2>
+  <% stages.forEach(function (st) { var items = rows.filter(function (r) { return r.stage === st; }); %>
+    <div class="step"><%= st === 0 ? 'Step 1 · Pay the Cashier (receipt, no signature)' : 'Stage ' + st + (st === stages[0] || (st === 1 && stages[0] === 0) ? ' · reviewed in any order' : ' · starts after the earlier stages') %><%= st === 1 && stages[0] === 0 ? ' · opens after the Cashier receipt' : '' %></div>
+    <ul class="timeline">
+      <% items.forEach(function (a) { %>
+      <li class="s-<%= a.status %>">
+        <b><%= a.label %></b> <span class="badge b-<%= a.status %>"><%= a.status === 'pending' ? 'Pending' : a.status === 'on_hold' ? 'On Hold' : 'Cleared ✓' %></span>
+        <% if (a.overdue) { %><span class="badge b-overdue">Overdue<%= a.escalated_at ? ' · escalated' : '' %></span><% } %>
+        <br><small class="muted">
+          <% if (a.status === 'cleared' && a.office_code === 'CASH') { %>Paid · <%= a.remarks %> · <%= fmt(a.acted_at) %><% } else if (a.status === 'cleared') { %>Cleared <%= fmt(a.acted_at) %><% } else if (a.eligible_at) { %>Waiting for them · due <%= fmt(a.due_at) %><% } else { %><% if (a.office_code === 'CASH') { %>Pay the Cashier fee above to start<% } else { %>🔒 Not started: waiting for earlier stages<% } %><% } %>
+        </small>
+        <% if (a.status === 'on_hold' && a.remarks) { %><br><small><b>Reason:</b> <%= a.remarks %></small><% } %>
+      </li>
+      <% }); %>
+    </ul>
+  <% }); %>
+  <% if (request.status === 'in_progress') { %>
+    <form method="POST" action="/student/clearances/<%= request.id %>/cancel" data-confirm="Cancel this clearance request? You can start a new one afterwards." style="margin-top:1rem"><input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="btn btn-ghost btn-sm" type="submit">Cancel this request</button></form>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>
