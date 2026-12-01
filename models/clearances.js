@@ -170,7 +170,7 @@ async function listByStudent(studentId) {
   const [rows] = await db.query(
     'SELECT r.id, r.reference_no, p.name AS purpose, r.status, r.created_at, r.deadline_at, t.academic_year, t.semester, COUNT(a.id) AS total, SUM(a.status = \'cleared\') AS done ' +
     'FROM clearance_requests r JOIN clearance_purposes p ON p.id = r.purpose_id JOIN terms t ON t.id = r.term_id LEFT JOIN approvals a ON a.request_id = r.id ' +
-    'WHERE r.student_id = ? GROUP BY r.id, p.name, t.academic_year, t.semester ORDER BY r.id DESC LIMIT 100', [studentId]);
+    'WHERE r.student_id = ? GROUP BY r.id, r.reference_no, p.name, r.status, r.created_at, r.deadline_at, t.academic_year, t.semester ORDER BY r.id DESC LIMIT 100', [studentId]);
   return rows;
 }
 const REQ_COLS = 'r.id, r.reference_no, r.student_id, r.purpose_other, r.status, r.created_at, r.deadline_at, r.completed_at, p.name AS purpose, t.academic_year, t.semester';
