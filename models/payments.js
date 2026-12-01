@@ -43,11 +43,13 @@ async function walletsFor(officeCode) {
 }
 
 // ---------- charges ----------
+
 const CHARGE_SELECT =
   'SELECT c.id, c.request_id, c.approval_id, c.description, c.amount_cents, c.status, c.waive_reason, a.office_code, o.name AS office_name, ' +
   'p.id AS payment_id, p.status AS pay_status, p.reject_reason, p.receipt_no ' +
   'FROM charges c JOIN approvals a ON a.id = c.approval_id LEFT JOIN offices o ON o.code = a.office_code ' +
-  'LEFT JOIN payments p ON p.id = (SELECT MAX(p2.id) FROM payments p2 WHERE p2.charge_id = c.id) ';
+  'LEFT JOIN (SELECT charge_id, MAX(id) AS payment_id FROM payments GROUP BY charge_id) latest_payment ON latest_payment.charge_id = c.id ' +
+  'LEFT JOIN payments p ON p.id = latest_payment.payment_id ';
 async function chargesForRequest(requestId) { const [r] = await db.query(CHARGE_SELECT + 'WHERE c.request_id = ? ORDER BY c.id', [requestId]); return r; }
 async function chargesForApproval(approvalId) { const [r] = await db.query(CHARGE_SELECT + 'WHERE c.approval_id = ? ORDER BY c.id', [approvalId]); return r; }
 
